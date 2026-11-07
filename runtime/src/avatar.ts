@@ -178,6 +178,12 @@ export class Avatar {
     this.dirty = true;
   }
   getMouthSize(): MouthSize { return { ...this.mouth }; }
+  /**
+   * How quickly the mouth follows the loudness (1 = default: opens in about 35 ms, closes in about 75 ms;
+   * 0.5 takes twice as long). Range 0.1..4. How lively the mouth should look is up to the app.
+   */
+  setMouthSpeed(speed: number): void { this.motion.mouthSpeed = clamp(speed, 0.1, 4); }
+  getMouthSpeed(): number { return this.motion.mouthSpeed; }
 
   /** Stops the loop and frees the GPU resources. */
   dispose(): void {

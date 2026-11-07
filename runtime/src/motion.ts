@@ -12,6 +12,8 @@ export class Motion {
   private hair = { p: null as number | null, v: 0 };
   /** Smoothed mouth opening (0..1). */
   mouth = 0;
+  /** How fast the mouth follows its target (1 = opens in ~35 ms, closes in ~75 ms; 0.5 = twice as slow). */
+  mouthSpeed = 1;
 
   constructor(private R: Rig, private hairGain: number, seed?: number) {
     this.rng = makeRng(seed);
@@ -75,7 +77,10 @@ export class Motion {
     P.breezePh2 = TAU * (0.41 * t + ph[8]);
 
     // The mouth opens quickly and closes a little slower.
-    if (rdt > 0) this.mouth += (mouthTarget - this.mouth) * (1 - Math.exp(-rdt / (mouthTarget > this.mouth ? 0.035 : 0.075)));
+    if (rdt > 0) {
+      const tau = (mouthTarget > this.mouth ? 0.035 : 0.075) / this.mouthSpeed;
+      this.mouth += (mouthTarget - this.mouth) * (1 - Math.exp(-rdt / tau));
+    }
     P.mouthOpen = this.mouth;
     P.pitch += 0.008 * this.mouth * I; // a slight nod on louder syllables
     syncRoll(P);

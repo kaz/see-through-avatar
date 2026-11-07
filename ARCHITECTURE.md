@@ -140,13 +140,14 @@ import { createAvatar } from './vendor/see-through-avatar/see-through-avatar.js'
 const avatar = await createAvatar(canvas, '/avatars/female/avatar.json');
 avatar.connectAudio(audioNode);              // この音の音量で口を開閉する
 avatar.setMouthSize({ width: 0.9, height: 1 });
+avatar.setMouthSpeed(1);                      // 口が音量に追いつく速さ（アプリが決める）
 avatar.intensity = 1;                         // 動きの大きさ
 avatar.pause(); avatar.play();
 avatar.dispose();
 ```
 
 - **動き**：呼吸、首の揺れ（傾き・首振り・うなずき）、まばたき（ときどき2回続ける）、視線の移動、髪の揺れ（ばねとそよ風）。動きは一定の式から作り、間合いは乱数で毎回変わる。
-- **口パク**：`connectAudio()` に渡した音の音量だけで開閉する（自動で感度を合わせる）。調整できるのは口の開き方の大きさ（`width`：閉じた口の幅のうち開く部分の割合、`height`：開く高さの倍率）だけ。音節や母音の推定はしない。口の中（歯と舌）はシェーダーで描く。
+- **口パク**：`connectAudio()` に渡した音の音量だけで開閉する（自動で感度を合わせる）。調整できるのは口の開き方の大きさ（`width`：閉じた口の幅のうち開く部分の割合、`height`：開く高さの倍率）と、口が音量に追いつく速さ（`setMouthSpeed`。1 で開くのに約 35ms、閉じるのに約 75ms）だけ。速さはアプリの見せ方の問題なので、アバターの調整値には入れず、使う側が決める。音節や母音の推定はしない。口の中（歯と舌）はシェーダーで描く。
 - **変形**：パーツごとに格子状のメッシュを作り、毎フレーム CPU で頂点を動かして WebGL（2 があれば 2）で描く。首振りは顔を円柱とみなした視差。まぶたは「閉じた線」まで上まぶたを下ろし、目尻の外のまつ毛も一緒に下ろす。耳は同じ高さの顔の輪郭と同じだけ動かす。
 - **確認用の口**（`avatar.inspect`）：姿勢を固定した描画、パーツの色分けなど。preview のためのもので、アプリからは使わない。
 - OS の「視差効果を減らす」設定が有効なときは、止まった状態で始める。

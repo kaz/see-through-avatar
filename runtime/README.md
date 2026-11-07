@@ -35,6 +35,8 @@ See-through で分けたレイヤーから作ったアバターパッケージ�
 | `avatar.disconnectAudio()` | 音声から外す（口は閉じる） |
 | `avatar.setMouthSize({ width, height })` | 口の開き方の大きさ。`width`：閉じた口の幅のうち開く部分の割合（0.3〜1）、`height`：開く高さの倍率（0〜2） |
 | `avatar.getMouthSize()` | 今の値（既定は width 0.9、height 1。アバターの調整値があればそれ） |
+| `avatar.setMouthSpeed(speed)` | 口が音量に追いつく速さ（0.1〜4）。1 が標準で、開くのに約 35ms、閉じるのに約 75ms。0.5 なら倍の時間をかけてゆっくり動く。どのくらい機敏に見せるかはアプリが決める |
+| `avatar.getMouthSpeed()` | 今の値 |
 | `avatar.intensity` | 動きの大きさ（1 が標準、0.4〜4 が目安） |
 | `avatar.play()` / `avatar.pause()` / `avatar.playing` | 動きの再生・一時停止（一時停止中も口パクは続く） |
 | `avatar.dispose()` | 止めて GPU の資源を解放する |
