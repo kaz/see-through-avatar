@@ -56,7 +56,7 @@ KNOWN = {n for n, _ in DEFAULTS} | {'mouth'}
 
 DEFAULT_TUNING = {
     'motion': {'intensity': 1, 'hairGain': 1},
-    'mouth': {'width': 0.8, 'height': 1},
+    'mouth': {'width': 0.9, 'height': 1},
     'lid': {'rise': 0.2, 'cornerOut': 0.45, 'cornerIn': 0.2, 'wingTilt': 0.15, 'band': 22, 'squashMid': 0.15, 'squashCorner': 0.55},
 }
 

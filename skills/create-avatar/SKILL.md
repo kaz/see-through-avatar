@@ -66,7 +66,7 @@ uv run skills/create-avatar/scripts/build_avatar.py build NAME
 |---|---|
 | 髪が揺れすぎる・揺れなさすぎる | `tuning.motion.hairGain`（既定 1。male サンプルは 0.55） |
 | 全体の動きが大きすぎる・小さすぎる | `tuning.motion.intensity`（既定 1） |
-| 口が横に広く開きすぎる | `tuning.mouth.width`（閉じた口の幅のうち開く割合。既定 0.8） |
+| 口が横に広く開きすぎる | `tuning.mouth.width`（閉じた口の幅のうち開く割合。既定 0.9） |
 | 口の開きが大きすぎる・小さすぎる | `tuning.mouth.height`（既定 1） |
 | 閉じた目の線が深い U 字になる | `tuning.lid.rise` を上げる（下まぶたが上がる量。既定 0.2） |
 | 閉じかけで目尻が残る・ねじれる | `tuning.lid.cornerOut` を上げる（目尻の下がる量の下限。既定 0.45）、`wingTilt` を調整 |

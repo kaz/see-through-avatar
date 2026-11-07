@@ -34,7 +34,7 @@ See-through で分けたレイヤーから作ったアバターパッケージ�
 | `avatar.connectAudio(node)` | 渡した `AudioNode` の音量で口を開閉する。音量は直近のピークに合わせて自動で正規化する |
 | `avatar.disconnectAudio()` | 音声から外す（口は閉じる） |
 | `avatar.setMouthSize({ width, height })` | 口の開き方の大きさ。`width`：閉じた口の幅のうち開く部分の割合（0.3〜1）、`height`：開く高さの倍率（0〜2） |
-| `avatar.getMouthSize()` | 今の値 |
+| `avatar.getMouthSize()` | 今の値（既定は width 0.9、height 1。アバターの調整値があればそれ） |
 | `avatar.intensity` | 動きの大きさ（1 が標準、0.4〜4 が目安） |
 | `avatar.play()` / `avatar.pause()` / `avatar.playing` | 動きの再生・一時停止（一時停止中も口パクは続く） |
 | `avatar.dispose()` | 止めて GPU の資源を解放する |

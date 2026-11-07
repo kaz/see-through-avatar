@@ -103,7 +103,7 @@ export interface AvatarPackage {
 export const DEFAULT_LID: LidTuning = {
   rise: 0.2, cornerOut: 0.45, cornerIn: 0.2, wingTilt: 0.15, band: 22, squashMid: 0.15, squashCorner: 0.55,
 };
-export const DEFAULT_MOUTH: MouthSize = { width: 0.8, height: 1 };
+export const DEFAULT_MOUTH: MouthSize = { width: 0.9, height: 1 };
 
 const ROLES: Role[] = ['torso', 'neck', 'head', 'hair', 'eye', 'iris', 'brow', 'lipU', 'lipL'];
 
