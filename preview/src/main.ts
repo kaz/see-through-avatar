@@ -241,9 +241,9 @@ function renderSheet(): void {
     { title: 'まばたき（目の開き）', rect: R.eyes, scale: 1, tiles: steps.map(b => [`${Math.round((1 - b) * 100)}%`, { blink: b }]) },
     { title: '口の開き', rect: R.mouth, scale: 1.5, tiles: steps.map(o => [`${Math.round(o * 100)}%`, { mouthOpen: o }]) },
     { title: '首振り（耳と輪郭）', rect: R.head, scale: 0.6, tiles: [
-      ['正面', {}], ['1.0× 右下', turn(1, 1)], ['1.0× 左上', turn(1, -1)], ['4.0× 右下', turn(4, 1)], ['4.0× 左上', turn(4, -1)],
+      ['正面', {}], ['1.0× 右下', turn(1, 1)], ['1.0× 左上', turn(1, -1)], ['2.0× 右下', turn(2, 1)], ['2.0× 左上', turn(2, -1)],
     ] },
-    { title: '全体', rect: R.full, scale: 0.3, cols: 3, tiles: [['正面', {}], ['4.0× 右下', turn(4, 1)], ['4.0× 左上', turn(4, -1)]] },
+    { title: '全体', rect: R.full, scale: 0.3, cols: 3, tiles: [['正面', {}], ['2.0× 右下', turn(2, 1)], ['2.0× 左上', turn(2, -1)]] },
   ];
   $('sheetRows').replaceChildren(...rows.map(row => {
     const sec = document.createElement('section'); sec.className = 'sheet-row';

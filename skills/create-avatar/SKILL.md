@@ -39,7 +39,7 @@ uv run skills/create-avatar/scripts/build_avatar.py build NAME
 ## 3. preview で確かめる
 
 1. preview サーバーを起動する（リポジトリ直下で `bun run preview`。初回は先に `bun install`）。8080 番で配信する。
-2. `http://localhost:8080/?avatar=NAME&sheet=1` を開く。確認シートに、まばたき5段階、口の開き5段階、首振り（1.0×・4.0×）が並ぶ。
+2. `http://localhost:8080/?avatar=NAME&sheet=1` を開く。確認シートに、まばたき5段階、口の開き5段階、首振り（1.0×・2.0×）が並ぶ。
 3. 次を見る。
    - **まばたき**：閉じかけで目尻がねじれない。閉じたときに白目・黒目が残らない。閉じた線の端が角のように跳ねない。
    - **口**：開いたときの横幅が不自然に広くない。口の中（歯・舌）が唇からはみ出さない。
