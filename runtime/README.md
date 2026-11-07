@@ -52,7 +52,7 @@ See-through で分けたレイヤーから作ったアバターパッケージ�
 ```
 bun install
 bun run build      # 型チェック → dist/see-through-avatar.js と型定義を書き出す
-bun run preview    # http://localhost:8080/ で src/ をそのまま使って確認する
+bun run preview    # http://localhost:5173/（Vite）で src/ をそのまま使って確認する
 ```
 
 workspace 内では、パッケージ `see-through-avatar` の入口が `src/index.ts` を指す（preview はビルドなしでソースを使う）。アプリに渡すのは `bun run build` で作る `dist/`。ソースは `src/`。パッケージ形式は `src/format.ts` と `ARCHITECTURE.md` を参照。

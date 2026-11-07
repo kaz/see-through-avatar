@@ -15,7 +15,7 @@ runtime/                     表示ランタイム（TypeScript、パッケー�
   dist/                      取り込み用のビルド結果（bun run build で作る。コミットしない）
 skills/see-through/          See-through で画像をレイヤーに分けるスキル（GCP の GPU VM で実行）
 skills/create-avatar/        分割結果から、ランタイムが読めるアバターパッケージを作るスキル
-preview/                     アバターを開いて確認する場所（runtime を workspace 依存として使う）
+preview/                     アバターを開いて確認する場所（Vite。runtime を workspace 依存として使う）
 avatars/                     アバターパッケージ（female, male はサンプル）
   index.json                 preview の一覧（create-avatar のスクリプトが更新する）
 work/                        作業データ（コミットしない）
@@ -154,14 +154,14 @@ avatar.dispose();
 
 ## preview
 
-リポジトリの直下で `bun install` のあと `bun run preview` を実行し、`http://localhost:8080/` を開く。
+Vite で動かす。リポジトリの直下で `bun install` のあと、次を実行する。
 
-- runtime と同じ bun workspace にあり、`see-through-avatar`（`runtime/src`）を import して描く。Bun.serve がページとランタイムをその場でまとめて配るので、runtime のソースを直せば、ビルドし直さなくても再読み込みで反映される。
-- `avatars/` はキャッシュなしで配るので、組み上げ直したアバターも再読み込みで反映される。
+- `bun run preview`：開発サーバー（`http://localhost:5173/`）。runtime と同じ bun workspace にあり、`see-through-avatar`（`runtime/src`）を import して描くので、runtime のソースを直せば、ビルドし直さなくても反映される。`avatars/` はキャッシュなしで配るので、組み上げ直したアバターも再読み込みで反映される。
+- `bun run preview:build`：静的ビルド（`preview/dist/`）。ランタイムをまとめた JS と、`avatars/`（`build.json` を除く）、サンプル音声を含む。URL はすべて相対なので、どのパスに置いても動く。
 
 - `avatars/index.json` にあるアバターを選んで開く（`?avatar=NAME`）。
 - 再生・一時停止、動きの大きさ、口の大きさと速さ（preview では速さを 0.5 にして、標準よりゆっくり動かす）、パーツの色分け。
-- 口パクの確認：サンプル音声、音声ファイル、マイク。サンプル音声は「こんにちは、お元気ですか」を Gemini TTS（`gemini-3.8-flash-tts`、声は Kore）で読ませたもので、`preview/assets/sample-voice.wav` としてリポジトリに含める。
+- 口パクの確認：サンプル音声、音声ファイル、マイク。サンプル音声は「こんにちは、お元気ですか」を Gemini TTS（`gemini-3.8-flash-tts`、声は Kore）で読ませたもので、`preview/public/sample-voice.wav` としてリポジトリに含める。
 - 確認シート（`?sheet=1`）：まばたき5段階、口の開き5段階、首振り（1.0×・2.0×）を並べて描く。AI はこれを見て仕上がりを確かめる。
 
 ## 決めていること

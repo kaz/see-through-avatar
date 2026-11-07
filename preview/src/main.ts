@@ -5,6 +5,8 @@ interface Entry { name: string; avatar: string; thumb: string | null; sample: bo
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
+// '/' in the dev server, './' in the static build (so it works under any path, e.g. GitHub Pages)
+const BASE = import.meta.env.BASE_URL;
 const canvas = $<HTMLCanvasElement>('stage');
 
 let avatar: Avatar | null = null;
@@ -13,7 +15,7 @@ const audio: { ctx: AudioContext | null; src: AudioNode | null; stream: MediaStr
 
 // ---------- avatar list ----------
 async function loadIndex(): Promise<Entry[]> {
-  const res = await fetch('/avatars/index.json', { cache: 'no-store' });
+  const res = await fetch(`${BASE}avatars/index.json`, { cache: 'no-store' });
   if (!res.ok) throw new Error('avatars/index.json を読み込めませんでした。');
   return (await res.json()).avatars ?? [];
 }
@@ -26,7 +28,7 @@ function renderList(current: string): void {
     b.setAttribute('aria-pressed', String(e.name === current));
     if (e.thumb) {
       const img = document.createElement('img');
-      img.src = `/avatars/${e.thumb}`; img.alt = '';
+      img.src = `${BASE}avatars/${e.thumb}`; img.alt = '';
       b.append(img);
     } else {
       b.append(document.createElement('span'));
@@ -57,7 +59,7 @@ async function open(name: string): Promise<void> {
   const url = new URL(location.href); url.searchParams.set('avatar', name); history.replaceState(null, '', url);
   try {
     const seed = params.has('seed') ? Number(params.get('seed')) : undefined;
-    avatar = await createAvatar(canvas, `/avatars/${entry.avatar}`, { seed, autoplay: true });
+    avatar = await createAvatar(canvas, `${BASE}avatars/${entry.avatar}`, { seed, autoplay: true });
   } catch (err) {
     loading.textContent = `開けませんでした：${(err as Error).message}`;
     return;
@@ -173,13 +175,13 @@ function playBuffer(buf: AudioBuffer, label: string): void {
   setAudioStatus(`${label}を再生中（${buf.duration.toFixed(1)} 秒）`);
 }
 
-// Sample voice: "こんにちは、お元気ですか" by Gemini TTS (preview/assets/sample-voice.wav).
+// Sample voice: "こんにちは、お元気ですか" by Gemini TTS (preview/public/sample-voice.wav).
 $('sampleVoice').addEventListener('click', async () => {
   const ctx = audioCtx(); // create / resume inside the click so the browser lets it play
   stopAudio();
   setAudioStatus('サンプル音声を読み込み中…');
   try {
-    const res = await fetch('/sample-voice.wav', { cache: 'no-store' });
+    const res = await fetch(`${BASE}sample-voice.wav`, { cache: 'no-store' });
     if (!res.ok) throw new Error(await res.text());
     playBuffer(await ctx.decodeAudioData(await res.arrayBuffer()), 'サンプル音声（こんにちは、お元気ですか）');
   } catch (err) {

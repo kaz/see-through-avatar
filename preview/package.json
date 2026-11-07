@@ -4,10 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun server.ts",
+    "dev": "vite",
+    "build": "vite build",
+    "serve": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "see-through-avatar": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "8.3.5"
   }
 }

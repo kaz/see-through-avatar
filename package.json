@@ -5,7 +5,8 @@
   "scripts": {
     "build": "cd runtime && bun run build",
     "typecheck": "cd runtime && bun run typecheck && cd ../preview && bun run typecheck",
-    "preview": "cd preview && bun run dev"
+    "preview": "cd preview && bun run dev",
+    "preview:build": "cd preview && bun run build"
   },
   "devDependencies": {
     "typescript": "5.9.3"
