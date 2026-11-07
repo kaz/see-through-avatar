@@ -173,31 +173,19 @@ function playBuffer(buf: AudioBuffer, label: string): void {
   setAudioStatus(`${label}を再生中（${buf.duration.toFixed(1)} 秒）`);
 }
 
-/** A voice-like test signal: a buzzy tone in syllable-sized bursts of varying loudness, with short pauses. */
-function testTone(ctx: AudioContext): AudioBuffer {
-  const sr = ctx.sampleRate, dur = 3.4, buf = ctx.createBuffer(1, Math.floor(sr * dur), sr), d = buf.getChannelData(0);
-  const env = new Float32Array(d.length);
-  let t = 0.15;
-  while (t < dur - 0.3) {
-    const n = 3 + Math.floor(Math.random() * 5); // syllables in a phrase
-    for (let i = 0; i < n && t < dur - 0.3; i++) {
-      const len = 0.11 + Math.random() * 0.1, amp = 0.35 + Math.random() * 0.65;
-      for (let s = Math.floor(t * sr), e = Math.floor((t + len) * sr); s < e; s++) env[s] = amp * Math.sin((Math.PI * (s / sr - t)) / len);
-      t += len + 0.02 + Math.random() * 0.05;
-    }
-    t += 0.25 + Math.random() * 0.2;
+// Sample voice: "こんにちは、お元気ですか" by Gemini TTS (preview/assets/sample-voice.wav).
+$('sampleVoice').addEventListener('click', async () => {
+  const ctx = audioCtx(); // create / resume inside the click so the browser lets it play
+  stopAudio();
+  setAudioStatus('サンプル音声を読み込み中…');
+  try {
+    const res = await fetch('/sample-voice.wav', { cache: 'no-store' });
+    if (!res.ok) throw new Error(await res.text());
+    playBuffer(await ctx.decodeAudioData(await res.arrayBuffer()), 'サンプル音声（こんにちは、お元気ですか）');
+  } catch (err) {
+    setAudioStatus(`サンプル音声を再生できませんでした：${(err as Error).message}`);
   }
-  let ph = 0;
-  for (let s = 0; s < d.length; s++) {
-    ph += (150 + 25 * Math.sin((s / sr) * 2.1)) / sr;
-    let v = 0;
-    for (let h = 1; h <= 8; h++) v += Math.sin(2 * Math.PI * h * ph) / h;
-    d[s] = 0.18 * v * env[s];
-  }
-  return buf;
-}
-
-$('testTone').addEventListener('click', () => playBuffer(testTone(audioCtx()), '試験音'));
+});
 $('audioFile').addEventListener('change', async e => {
   const input = e.target as HTMLInputElement, f = input.files?.[0];
   input.value = '';

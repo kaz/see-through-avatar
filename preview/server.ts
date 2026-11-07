@@ -6,6 +6,8 @@ import { resolve, sep } from 'node:path';
 import index from './index.html';
 
 const AVATARS = resolve(import.meta.dir, '..', 'avatars');
+// "こんにちは、お元気ですか" spoken by Gemini TTS (gemini-3.8-flash-tts, voice Kore).
+const VOICE = resolve(import.meta.dir, 'assets', 'sample-voice.wav');
 const port = Number(process.env.PORT ?? 8791);
 
 const server = Bun.serve({
@@ -14,6 +16,7 @@ const server = Bun.serve({
   development: true,
   routes: {
     '/': index,
+    '/sample-voice.wav': () => new Response(Bun.file(VOICE), { headers: { 'Cache-Control': 'no-store' } }),
     '/avatars/*': async req => {
       const rel = decodeURIComponent(new URL(req.url).pathname.slice('/avatars/'.length));
       const path = resolve(AVATARS, rel);

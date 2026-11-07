@@ -43,14 +43,14 @@
 
       <div class="controls" role="group" aria-label="口パク">
         <span class="group-label">口パク（音量）</span>
-        <button id="testTone" class="btn" type="button">試験音</button>
+        <button id="sampleVoice" class="btn" type="button">サンプル音声</button>
         <label class="btn file" for="audioFile">音声ファイル<input id="audioFile" type="file" accept="audio/*"></label>
         <button id="mic" class="btn" type="button">マイク</button>
         <button id="stopAudio" class="btn" type="button" disabled>止める</button>
         <label class="range" for="mouthWidth">口の幅 <input id="mouthWidth" type="range" min="0.3" max="1" step="0.05" value="0.9"> <output id="mouthWidthOut" for="mouthWidth">0.90</output></label>
         <label class="range" for="mouthHeight">口の高さ <input id="mouthHeight" type="range" min="0" max="2" step="0.05" value="1"> <output id="mouthHeightOut" for="mouthHeight">1.00</output></label>
         <label class="range" for="mouthSpeed">口の速さ <input id="mouthSpeed" type="range" min="0.2" max="1.5" step="0.05" value="0.5"> <output id="mouthSpeedOut" for="mouthSpeed">0.50</output></label>
-        <p id="audioStatus" class="note" aria-live="polite">試験音は、話し声に似た強弱の音を3秒ほど鳴らします。口の速さは preview 側の設定で、1.00 がランタイムの標準です。</p>
+        <p id="audioStatus" class="note" aria-live="polite">サンプル音声は、Gemini TTS で作った「こんにちは、お元気ですか」です。口の速さは preview 側の設定で、1.00 がランタイムの標準です。</p>
       </div>
 
       <div class="controls" role="group" aria-label="確認">
