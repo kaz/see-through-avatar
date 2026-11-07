@@ -1,0 +1,16 @@
+{
+  "name": "see-through-avatar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Web runtime for avatars built from See-through layers",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "bun run typecheck && bun run bundle && bun run types",
+    "bundle": "bun build src/index.ts --target browser --format esm --outfile dist/see-through-avatar.js",
+    "types": "rm -rf dist/types && tsc -p tsconfig.json --emitDeclarationOnly --declaration --declarationDir dist/types && bun scripts/write-dts.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

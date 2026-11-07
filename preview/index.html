@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Avatar Preview</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="eyebrow">SEE-THROUGH-AVATAR PREVIEW</p>
+    <h1>アバターのプレビュー</h1>
+    <p class="lede">avatars/ にあるアバターを開いて、動き・口パク・まばたきを確かめます。確認シートには、決まった姿勢で描いた絵を並べます。</p>
+  </header>
+
+  <section aria-labelledby="pickTitle" class="pick">
+    <h2 id="pickTitle" class="group-label">アバター</h2>
+    <ul id="avatarList" class="avatar-list"></ul>
+    <p id="listNote" class="note" hidden></p>
+  </section>
+
+  <section class="studio" aria-label="プレビュー">
+    <figure class="stage">
+      <div class="frame">
+        <canvas id="stage" aria-label="アバター"></canvas>
+        <div id="loading" class="loading">読み込み中…</div>
+      </div>
+      <figcaption>
+        <div class="capline"><span id="avatarName" class="file">–</span><span id="partCount" class="count"></span></div>
+        <dl id="readouts" class="params"></dl>
+      </figcaption>
+    </figure>
+
+    <div class="panel">
+      <div class="controls" role="group" aria-label="動き">
+        <span class="group-label">動き</span>
+        <button id="play" class="play" type="button" aria-pressed="true"><span id="playLabel">一時停止</span></button>
+        <label class="range" for="intensity">動きの大きさ <input id="intensity" type="range" min="0.4" max="4" step="0.1" value="1"> <output id="intensityOut" for="intensity">1.0×</output></label>
+        <label class="check" for="tint"><input id="tint" type="checkbox"> パーツを色分け</label>
+      </div>
+
+      <div class="controls" role="group" aria-label="口パク">
+        <span class="group-label">口パク（音量）</span>
+        <button id="testTone" class="btn" type="button">試験音</button>
+        <label class="btn file" for="audioFile">音声ファイル<input id="audioFile" type="file" accept="audio/*"></label>
+        <button id="mic" class="btn" type="button">マイク</button>
+        <button id="stopAudio" class="btn" type="button" disabled>止める</button>
+        <label class="range" for="mouthWidth">口の幅 <input id="mouthWidth" type="range" min="0.3" max="1" step="0.05" value="0.8"> <output id="mouthWidthOut" for="mouthWidth">0.80</output></label>
+        <label class="range" for="mouthHeight">口の高さ <input id="mouthHeight" type="range" min="0" max="2" step="0.05" value="1"> <output id="mouthHeightOut" for="mouthHeight">1.00</output></label>
+        <p id="audioStatus" class="note" aria-live="polite">試験音は、話し声に似た強弱の音を3秒ほど鳴らします。</p>
+      </div>
+
+      <div class="controls" role="group" aria-label="確認">
+        <span class="group-label">確認</span>
+        <button id="sheetBtn" class="btn" type="button">確認シートを表示</button>
+        <p class="note">口の幅・高さを変えたら、シートを表示し直すと口の段が更新されます。</p>
+      </div>
+
+      <ul id="legend" class="legend" hidden aria-label="パーツの色"></ul>
+    </div>
+  </section>
+
+  <section id="sheet" class="sheet" hidden aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle">確認シート</h2>
+    <div id="sheetRows"></div>
+  </section>
+</main>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

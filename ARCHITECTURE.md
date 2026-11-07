@@ -3,7 +3,7 @@
 1枚のアニメ調キャラクター画像（バストアップの正面絵）を See-through でレイヤーに分け、Web 上で動くアバターとして表示する仕組み。
 
 - アバターを作るのは **AI** が基本で、決まった手順で済む処理はスクリプトとして用意する。AI がスクリプトを使って組み上げ、`preview/` で確認する。微修正は、人が AI に指示して行う。
-- アプリへの組み込みは、`runtime/dist/` を vendor としてコピーして使う。
+- アプリへの組み込みは、`bun run build` で作る `runtime/dist/` を vendor としてコピーして使う。
 
 ## 構成
 
@@ -12,7 +12,7 @@ ARCHITECTURE.md              この文書
 package.json                 bun workspace（runtime, preview）
 runtime/                     表示ランタイム（TypeScript、パッケージ名 see-through-avatar）
   src/                       ソース
-  dist/                      取り込み用のビルド結果（コミットする）
+  dist/                      取り込み用のビルド結果（bun run build で作る。コミットしない）
 skills/see-through/          See-through で画像をレイヤーに分けるスキル（GCP の GPU VM で実行）
 skills/create-avatar/        分割結果から、ランタイムが読めるアバターパッケージを作るスキル
 preview/                     アバターを開いて確認する場所（runtime を workspace 依存として使う）

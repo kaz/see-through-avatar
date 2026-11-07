@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+runtime/dist/
+work/
+__pycache__/
+.claude/
+avatars/*/build.json

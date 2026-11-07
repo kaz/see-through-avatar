@@ -1,0 +1,261 @@
+// Avatar: loads a package, runs the motion loop, draws into a canvas.
+import { DEFAULT_LID, DEFAULT_MOUTH, validatePackage, type AvatarPackage, type Landmarks, type LidTuning, type MouthSize, type Rect, type Role } from './format';
+import { InnerMouth, deformPart, type DeformCtx, type DeformPart } from './deform';
+import { VolumeLipSync } from './lipsync';
+import { attachEye, attachOutline, makeMesh } from './mesh';
+import { clamp } from './math';
+import { Motion } from './motion';
+import { Renderer } from './render';
+import { deriveRig, neutralPose, syncRoll, type Pose, type Rig } from './rig';
+
+export interface AvatarOptions {
+  /** Start moving right away. Default: true unless the OS asks to reduce motion. */
+  autoplay?: boolean;
+  /** Motion size (1 = as tuned). Default: the package's tuning.motion.intensity or 1. */
+  intensity?: number;
+  /** Cap on devicePixelRatio for the drawing buffer. Default 2. */
+  maxPixelRatio?: number;
+  /** Fix the random timing of blinks and glances (for screenshots and tests). */
+  seed?: number;
+  /** Base URL for part images when the package is passed as an object. Default: the page URL. */
+  baseUrl?: string | URL;
+}
+
+/** Pose values the inspector can pin (all optional; unpinned values keep moving). */
+export interface InspectPose {
+  yaw?: number; pitch?: number; roll?: number; breath?: number;
+  /** 0 = open, 1 = closed */
+  blink?: number;
+  gazeX?: number; gazeY?: number;
+  /** 0..1 */
+  mouthOpen?: number;
+}
+
+export interface PartInfo { name: string; role: Role; color: string }
+
+/** For tools like preview/: pinned poses, part colours, off-screen snapshots. Apps do not need this. */
+export interface Inspector {
+  readonly size: [number, number];
+  readonly parts: PartInfo[];
+  readonly landmarks: Landmarks;
+  /** Colour each part (to see how the layers are split). */
+  setTint(on: boolean): void;
+  /** Pin pose values; null releases them. */
+  setPose(pose: InspectPose | null): void;
+  /** Current pose values, for read-outs. */
+  readonly pose: Readonly<Required<InspectPose>>;
+  /** Renders one still frame of the given pose (everything else neutral) into a new 2D canvas. */
+  snapshot(pose: InspectPose, rect?: Rect, scale?: number): HTMLCanvasElement;
+}
+
+const PREFERS_REDUCED = (): boolean =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function partColor(i: number): [number, number, number] {
+  const h = (i * 137.508) % 360, s = 0.62, l = 0.56; // golden-angle hues
+  const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [f(0), f(8), f(4)];
+}
+const css = (c: [number, number, number]) => `rgb(${c.map(v => Math.round(v * 255)).join(',')})`;
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => resolve(im);
+    im.onerror = () => reject(new Error(`could not load ${src.startsWith('data:') ? 'an embedded image' : src}`));
+    im.src = src;
+  });
+}
+
+/** Loads an avatar package (URL of avatar.json, or the parsed object) and starts drawing into canvas. */
+export async function createAvatar(canvas: HTMLCanvasElement, source: string | URL | AvatarPackage, options: AvatarOptions = {}): Promise<Avatar> {
+  let raw: unknown, base: URL;
+  if (typeof source === 'string' || source instanceof URL) {
+    base = new URL(source, location.href);
+    const res = await fetch(base);
+    if (!res.ok) throw new Error(`could not load ${base.href} (${res.status})`);
+    raw = await res.json();
+  } else {
+    raw = source;
+    base = new URL(options.baseUrl ?? location.href, location.href);
+  }
+  const pkg = validatePackage(raw);
+  const images = await Promise.all(pkg.parts.map(p => loadImage(p.file.startsWith('data:') ? p.file : new URL(p.file, base).href)));
+  return new Avatar(canvas, pkg, images, options);
+}
+
+export class Avatar {
+  /** Package name. */
+  readonly name: string;
+  readonly inspect: Inspector;
+
+  private renderer: Renderer;
+  private R: Rig;
+  private P: Pose = neutralPose();
+  private motion: Motion;
+  private lip = new VolumeLipSync();
+  private inner = new InnerMouth();
+  private parts: DeformPart[] = [];
+  private lid: LidTuning;
+  private mouth: MouthSize;
+  private _intensity: number;
+  private _playing: boolean;
+  private tint = false;
+  private pinned: InspectPose | null = null;
+  private clock = 0;
+  private last = performance.now();
+  private dirty = true;
+  private raf = 0;
+  private disposed = false;
+  private resize: ResizeObserver | null = null;
+  private maxDpr: number;
+
+  /** Use createAvatar(). */
+  constructor(private canvas: HTMLCanvasElement, private pkg: AvatarPackage, images: HTMLImageElement[], options: AvatarOptions = {}) {
+    this.name = pkg.name;
+    const T = pkg.tuning ?? {};
+    this.lid = { ...DEFAULT_LID, ...T.lid };
+    this.mouth = { ...DEFAULT_MOUTH, ...T.mouth };
+    this._intensity = options.intensity ?? T.motion?.intensity ?? 1;
+    this._playing = options.autoplay ?? !PREFERS_REDUCED();
+    this.maxDpr = options.maxPixelRatio ?? 2;
+    this.R = deriveRig(pkg);
+    this.motion = new Motion(this.R, T.motion?.hairGain ?? 1, options.seed);
+    this.renderer = new Renderer(canvas);
+
+    const L = pkg.landmarks, maxVerts = this.renderer.maxIndex > 65535 ? 4_000_000 : 65535;
+    const firstLowerLip = pkg.parts.findIndex(p => p.role === 'lipL');
+    pkg.parts.forEach((spec, i) => {
+      const mesh = makeMesh(spec.rect, spec.mesh ?? [12, 12], maxVerts);
+      if (spec.role === 'eye' || spec.role === 'iris') attachEye(mesh, L.eyes, this.lid, false);
+      else if (spec.lidSkin) attachEye(mesh, L.eyes, this.lid, true);
+      if (spec.followOutline && L.faceOutline) attachOutline(mesh, this.R, L.faceOutline);
+      this.parts.push({ spec, mesh });
+      this.renderer.addPart(mesh, images[i], partColor(i), i === firstLowerLip);
+    });
+    if (firstLowerLip >= 0) this.renderer.addInner(this.inner);
+
+    const colors = pkg.parts.map((_, i) => css(partColor(i)));
+    const self = this;
+    this.inspect = {
+      size: [pkg.size[0], pkg.size[1]],
+      parts: pkg.parts.map((p, i) => ({ name: p.name, role: p.role, color: colors[i] })),
+      landmarks: pkg.landmarks,
+      setTint(on) { self.tint = on; self.dirty = true; },
+      setPose(pose) { self.pinned = pose; self.dirty = true; },
+      get pose() {
+        const P = self.P;
+        return { yaw: P.yaw, pitch: P.pitch, roll: P.roll, breath: P.breath, blink: P.blink, gazeX: P.gx, gazeY: P.gy, mouthOpen: P.mouthOpen };
+      },
+      snapshot: (pose, rect, scale) => this.snapshot(pose, rect, scale),
+    };
+
+    this.fit();
+    if (typeof ResizeObserver === 'function') { this.resize = new ResizeObserver(() => this.fit()); this.resize.observe(canvas); }
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  // ---------- playback ----------
+  get playing(): boolean { return this._playing; }
+  play(): void { this._playing = true; }
+  pause(): void { this._playing = false; this.dirty = true; }
+
+  /** Motion size (1 = as tuned; 0.4..4 is a sensible range). */
+  get intensity(): number { return this._intensity; }
+  set intensity(v: number) { this._intensity = clamp(v, 0, 8); this.dirty = true; }
+
+  // ---------- lip-sync ----------
+  /** The mouth opens and closes with the loudness of this audio. Replaces any earlier source. */
+  connectAudio(node: AudioNode): void { this.lip.connect(node); }
+  /** Stop following audio; the mouth closes. */
+  disconnectAudio(): void { this.lip.disconnect(); }
+  /** width: share of the closed mouth that opens (0.3..1). height: how far it opens (0..2, 1 = as tuned). */
+  setMouthSize(size: Partial<MouthSize>): void {
+    if (size.width !== undefined) this.mouth.width = clamp(size.width, 0.3, 1);
+    if (size.height !== undefined) this.mouth.height = clamp(size.height, 0, 2);
+    this.dirty = true;
+  }
+  getMouthSize(): MouthSize { return { ...this.mouth }; }
+
+  /** Stops the loop and frees the GPU resources. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    cancelAnimationFrame(this.raf);
+    this.resize?.disconnect();
+    this.lip.disconnect();
+    this.renderer.dispose();
+  }
+
+  // ---------- internals ----------
+  private fit(): void {
+    const r = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
+    const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.dirty = true; }
+  }
+
+  private ctx(): DeformCtx {
+    return { R: this.R, P: this.P, intensity: this._intensity, mouth: this.mouth, lid: this.lid };
+  }
+
+  private applyPinned(P: Pose, pose: InspectPose): void {
+    if (pose.yaw !== undefined) P.yaw = pose.yaw;
+    if (pose.pitch !== undefined) P.pitch = pose.pitch;
+    if (pose.roll !== undefined) P.roll = pose.roll;
+    if (pose.breath !== undefined) P.breath = pose.breath;
+    if (pose.blink !== undefined) P.blink = pose.blink;
+    if (pose.gazeX !== undefined) P.gx = pose.gazeX;
+    if (pose.gazeY !== undefined) P.gy = pose.gazeY;
+    if (pose.mouthOpen !== undefined) P.mouthOpen = pose.mouthOpen;
+    syncRoll(P);
+  }
+
+  private deformAll(): void {
+    const C = this.ctx();
+    for (const part of this.parts) deformPart(part, C);
+    this.inner.update(C);
+  }
+
+  /** The package frame, fitted inside the canvas (letterboxed). */
+  private drawToCanvas(): void {
+    const cw = this.canvas.width, ch = this.canvas.height, [W, H] = this.pkg.size;
+    const s = Math.min(cw / W, ch / H), vw = Math.round(W * s), vh = Math.round(H * s);
+    this.renderer.draw([0, 0, W, H], [Math.round((cw - vw) / 2), Math.round((ch - vh) / 2), vw, vh], [cw, ch], this.tint, this.inner, this.P.mouthOpen);
+  }
+
+  private frame = (now: number): void => {
+    if (this.disposed) return;
+    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    if (this._playing) this.clock += dt;
+    const target = this.lip.active ? this.lip.sample(dt) : 0;
+    const talking = this.lip.active || this.motion.mouth > 0.002;
+    if (this._playing || this.dirty || talking) {
+      this.motion.update(this.P, this.clock, this._playing ? dt : 0, dt, this._intensity, target);
+      if (this.pinned) this.applyPinned(this.P, this.pinned);
+      this.deformAll();
+      this.drawToCanvas();
+      this.dirty = false;
+    }
+    this.raf = requestAnimationFrame(this.frame);
+  };
+
+  private snapshot(pose: InspectPose, rect?: Rect, scale = 1): HTMLCanvasElement {
+    const [W, H] = this.pkg.size, view: Rect = rect ?? [0, 0, W, H];
+    const w = Math.max(1, Math.round(view[2] * scale)), h = Math.max(1, Math.round(view[3] * scale));
+    const saved = this.P;
+    this.P = neutralPose();
+    this.applyPinned(this.P, pose);
+    this.deformAll();
+    const px = this.renderer.renderPixels(view, w, h, this.tint, this.inner, this.P.mouthOpen);
+    this.P = saved;
+    this.dirty = true;
+    const out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    out.getContext('2d')!.putImageData(new ImageData(px, w, h), 0, 0);
+    return out;
+  }
+}

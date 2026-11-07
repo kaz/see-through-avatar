@@ -1,0 +1,30 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "see-through-avatar-workspace",
+      "devDependencies": {
+        "typescript": "5.9.3",
+      },
+    },
+    "preview": {
+      "name": "see-through-avatar-preview",
+      "version": "0.1.0",
+      "dependencies": {
+        "see-through-avatar": "workspace:*",
+      },
+    },
+    "runtime": {
+      "name": "see-through-avatar",
+      "version": "0.1.0",
+    },
+  },
+  "packages": {
+    "see-through-avatar": ["see-through-avatar@workspace:runtime"],
+
+    "see-through-avatar-preview": ["see-through-avatar-preview@workspace:preview"],
+
+    "typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
+  }
+}

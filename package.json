@@ -1,0 +1,13 @@
+{
+  "name": "see-through-avatar-workspace",
+  "private": true,
+  "workspaces": ["runtime", "preview"],
+  "scripts": {
+    "build": "cd runtime && bun run build",
+    "typecheck": "cd runtime && bun run typecheck && cd ../preview && bun run typecheck",
+    "preview": "cd preview && bun run dev"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

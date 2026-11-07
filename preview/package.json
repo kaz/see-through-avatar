@@ -1,0 +1,13 @@
+{
+  "name": "see-through-avatar-preview",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun server.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "see-through-avatar": "workspace:*"
+  }
+}
