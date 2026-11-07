@@ -1,6 +1,6 @@
 // Vite config for the preview page.
 //   bun run preview          dev server (http://localhost:5173/), the runtime is used straight from runtime/src
-//   bun run preview:build    static build in preview/dist/, deployable as is
+//   bun run preview:build    static build in preview/dist/, deployable as is (GitHub Pages: .github/workflows/pages.yml)
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
