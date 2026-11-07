@@ -67,6 +67,7 @@ async function open(name: string): Promise<void> {
   // controls start from the avatar's tuned values
   const m = avatar.getMouthSize();
   setRange('mouthWidth', m.width, 2); setRange('mouthHeight', m.height, 2);
+  avatar.setMouthSpeed(Number($<HTMLInputElement>('mouthSpeed').value));
   if (params.has('intensity')) avatar.intensity = Number(params.get('intensity'));
   setRange('intensity', avatar.intensity, 1, '×');
   avatar.inspect.setTint($<HTMLInputElement>('tint').checked);
@@ -96,6 +97,8 @@ $('tint').addEventListener('change', e => {
 });
 $('mouthWidth').addEventListener('input', e => { const v = num(e); avatar?.setMouthSize({ width: v }); setRange('mouthWidth', v, 2); });
 $('mouthHeight').addEventListener('input', e => { const v = num(e); avatar?.setMouthSize({ height: v }); setRange('mouthHeight', v, 2); });
+// How fast the mouth follows the voice is the app's choice; the preview runs it slower than the runtime default (1).
+$('mouthSpeed').addEventListener('input', e => { const v = num(e); avatar?.setMouthSpeed(v); setRange('mouthSpeed', v, 2); });
 
 function renderLegend(): void {
   const ul = $('legend');
