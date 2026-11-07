@@ -154,7 +154,7 @@ avatar.dispose();
 
 ## preview
 
-リポジトリの直下で `bun install` のあと `bun run preview` を実行し、`http://localhost:8791/` を開く。
+リポジトリの直下で `bun install` のあと `bun run preview` を実行し、`http://localhost:8080/` を開く。
 
 - runtime と同じ bun workspace にあり、`see-through-avatar`（`runtime/src`）を import して描く。Bun.serve がページとランタイムをその場でまとめて配るので、runtime のソースを直せば、ビルドし直さなくても再読み込みで反映される。
 - `avatars/` はキャッシュなしで配るので、組み上げ直したアバターも再読み込みで反映される。
