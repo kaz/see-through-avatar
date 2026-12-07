@@ -1,6 +1,6 @@
 // Avatar: loads a package, runs the motion loop, draws into a canvas.
 import { DEFAULT_LID, DEFAULT_MOUTH, validatePackage, type AvatarPackage, type Landmarks, type LidTuning, type MouthSize, type Rect, type Role } from './format';
-import { InnerMouth, deformPart, type DeformCtx, type DeformPart } from './deform';
+import type { DeformCtx } from './deform';
 import { VolumeLipSync } from './lipsync';
 import { attachEye, attachOutline, makeMesh } from './mesh';
 import { clamp } from './math';
@@ -96,8 +96,6 @@ export class Avatar {
   private P: Pose = neutralPose();
   private motion: Motion;
   private lip = new VolumeLipSync();
-  private inner = new InnerMouth();
-  private parts: DeformPart[] = [];
   private lid: LidTuning;
   private mouth: MouthSize;
   private _intensity: number;
@@ -132,10 +130,9 @@ export class Avatar {
       if (spec.role === 'eye' || spec.role === 'iris') attachEye(mesh, L.eyes, this.lid, false);
       else if (spec.lidSkin) attachEye(mesh, L.eyes, this.lid, true);
       if (spec.followOutline && L.faceOutline) attachOutline(mesh, this.R, L.faceOutline);
-      this.parts.push({ spec, mesh });
-      this.renderer.addPart(mesh, images[i], partColor(i), i === firstLowerLip);
+      this.renderer.addPart(spec, mesh, images[i], partColor(i), i === firstLowerLip);
     });
-    if (firstLowerLip >= 0) this.renderer.addInner(this.inner);
+    if (firstLowerLip >= 0) this.renderer.addInner(this.R);
 
     const colors = pkg.parts.map((_, i) => css(partColor(i)));
     const self = this;
@@ -203,8 +200,8 @@ export class Avatar {
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.dirty = true; }
   }
 
-  private ctx(): DeformCtx {
-    return { R: this.R, P: this.P, intensity: this._intensity, mouth: this.mouth, lid: this.lid };
+  private ctx(P: Pose): DeformCtx {
+    return { R: this.R, P, intensity: this._intensity, mouth: this.mouth, lid: this.lid };
   }
 
   private applyPinned(P: Pose, pose: InspectPose): void {
@@ -219,17 +216,11 @@ export class Avatar {
     syncRoll(P);
   }
 
-  private deformAll(): void {
-    const C = this.ctx();
-    for (const part of this.parts) deformPart(part, C);
-    this.inner.update(C);
-  }
-
   /** The package frame, fitted inside the canvas (letterboxed). */
   private drawToCanvas(): void {
     const cw = this.canvas.width, ch = this.canvas.height, [W, H] = this.pkg.size;
     const s = Math.min(cw / W, ch / H), vw = Math.round(W * s), vh = Math.round(H * s);
-    this.renderer.draw([0, 0, W, H], [Math.round((cw - vw) / 2), Math.round((ch - vh) / 2), vw, vh], [cw, ch], this.tint, this.inner, this.P.mouthOpen);
+    this.renderer.draw([0, 0, W, H], [Math.round((cw - vw) / 2), Math.round((ch - vh) / 2), vw, vh], [cw, ch], this.tint, this.ctx(this.P));
   }
 
   private frame = (now: number): void => {
@@ -242,7 +233,6 @@ export class Avatar {
     if (this._playing || this.dirty || talking) {
       this.motion.update(this.P, this.clock, this._playing ? dt : 0, dt, this._intensity, target);
       if (this.pinned) this.applyPinned(this.P, this.pinned);
-      this.deformAll();
       this.drawToCanvas();
       this.dirty = false;
     }
@@ -252,12 +242,9 @@ export class Avatar {
   private snapshot(pose: InspectPose, rect?: Rect, scale = 1): HTMLCanvasElement {
     const [W, H] = this.pkg.size, view: Rect = rect ?? [0, 0, W, H];
     const w = Math.max(1, Math.round(view[2] * scale)), h = Math.max(1, Math.round(view[3] * scale));
-    const saved = this.P;
-    this.P = neutralPose();
-    this.applyPinned(this.P, pose);
-    this.deformAll();
-    const px = this.renderer.renderPixels(view, w, h, this.tint, this.inner, this.P.mouthOpen);
-    this.P = saved;
+    const P = neutralPose();
+    this.applyPinned(P, pose);
+    const px = this.renderer.renderPixels(view, w, h, this.tint, this.ctx(P));
     this.dirty = true;
     const out = document.createElement('canvas');
     out.width = w; out.height = h;

@@ -1,6 +1,5 @@
-// Geometry derived from the landmarks, the per-frame pose, and the head / body transforms.
+// Geometry derived from the landmarks, and the per-frame pose. The transforms that use them are in deform.ts.
 import type { AvatarPackage } from './format';
-import { clamp, sstep } from './math';
 
 export interface MouthRig {
   x0: number;
@@ -51,7 +50,7 @@ export function deriveRig(p: AvatarPackage): Rig {
   };
 }
 
-/** Values the motion produces every frame and the deformers read. */
+/** Values the motion produces every frame and the vertex shaders read. */
 export interface Pose {
   breath: number;
   roll: number;
@@ -77,35 +76,3 @@ export const neutralPose = (): Pose => ({
 });
 
 export function syncRoll(P: Pose): void { P.cos = Math.cos(P.roll); P.sin = Math.sin(P.roll); }
-
-/** Output of the transforms below (avoids allocating per vertex). */
-export const OUT = { x: 0, y: 0 };
-
-/**
- * Head: a point on the face cylinder shifts with yaw / pitch by how far it sits toward the viewer,
- * then everything turns around the pivot. uo overrides the point's own cylinder position.
- */
-export function head(R: Rig, P: Pose, x: number, y: number, cyl: number, z: number, uo?: number): void {
-  const u = uo ?? clamp((x - R.cx) / R.rx, -1, 1), v = clamp((y - R.cy) / R.ry, -1, 1);
-  x += P.yaw * R.rx * (0.9 * cyl * Math.sqrt(1 - u * u) + z);
-  y += P.pitch * (R.ry * 0.9 * cyl * Math.sqrt(1 - v * v) + R.rx * z);
-  const dx = x - R.px, dy = y - R.py;
-  OUT.x = R.px + dx * P.cos - dy * P.sin + P.hx;
-  OUT.y = R.py + dx * P.sin + dy * P.cos + P.hy;
-}
-
-/** Head without the cylinder (used for the top of the neck). */
-export function headRigid(R: Rig, P: Pose, x: number, y: number): void {
-  x += P.yaw * R.rx * 0.2;
-  const dx = x - R.px, dy = y - R.py;
-  OUT.x = R.px + dx * P.cos - dy * P.sin + P.hx;
-  OUT.y = R.py + dx * P.sin + dy * P.cos + P.hy;
-}
-
-/** Body: breathes from the bottom of the frame, shoulders lift a little. */
-export function torso(R: Rig, P: Pose, x: number, y: number, intensity: number): void {
-  const b = P.breath * intensity;
-  const lift = 1 - sstep(R.sy0, R.sy1, y);
-  OUT.x = R.cx + (x - R.cx) * (1 + 0.0025 * b) + P.bx;
-  OUT.y = R.by - (R.by - y) * (1 + 0.006 * b) - 1.4 * b * lift;
-}

@@ -1,14 +1,13 @@
-// Grid meshes for the parts, plus the per-vertex data some deformers precompute once at load.
+// Grid meshes for the parts, plus the per-vertex data the vertex shader needs for eyelids and ears (computed once at load).
 import type { EyeCurve, FaceOutline, LidTuning, Rect } from './format';
 import type { Rig } from './rig';
 import { clamp, sampleCurve, sstep } from './math';
 
 export interface Mesh {
   n: number;
+  /** Rest position of each vertex in package px (x, y). */
   rest: Float32Array;
-  uv: Float32Array;
   idx: Uint16Array | Uint32Array;
-  pos: Float32Array;
   // eyelid (eye / iris layers, and the face skin around the outer corners)
   ya?: Float32Array; yl?: Float32Array; ym?: Float32Array; sq?: Float32Array; fall?: Float32Array;
   // face outline position the vertex rides on (ears)
@@ -26,11 +25,10 @@ export function makeMesh(rect: Rect, step: [number, number], maxVerts: number): 
     sx *= 1.25; sy *= 1.25;
   }
   const nx = cols + 1, ny = rows + 1, n = nx * ny;
-  const rest = new Float32Array(n * 2), uv = new Float32Array(n * 2);
+  const rest = new Float32Array(n * 2);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, x = Math.min(i * sx, w), y = Math.min(j * sy, h);
     rest[2 * k] = x0 + x; rest[2 * k + 1] = y0 + y;
-    uv[2 * k] = x / w; uv[2 * k + 1] = y / h;
   }
   const idx = n > 65535 ? new Uint32Array(cols * rows * 6) : new Uint16Array(cols * rows * 6);
   let p = 0;
@@ -38,7 +36,7 @@ export function makeMesh(rect: Rect, step: [number, number], maxVerts: number): 
     const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
     idx[p++] = a; idx[p++] = b; idx[p++] = c; idx[p++] = b; idx[p++] = d; idx[p++] = c;
   }
-  return { n, rest, uv, idx, pos: new Float32Array(rest) };
+  return { n, rest, idx };
 }
 
 /**
@@ -83,20 +81,6 @@ export function attachEye(m: Mesh, eyes: EyeCurve[], T: LidTuning, skin: boolean
       m.fall[k] = 1 - sstep(36, 60, out);
     }
   }
-}
-
-/**
- * Upper lid slides down to ym and the lower lid rises a little to meet it; the opening between them is squeezed.
- * The lash band just above the lid flattens as it turns down. Just under the lower lid the lash layer's lower
- * line follows, fading out over a short band.
- */
-export function lid(y: number, ya: number, yl: number, ym: number, sq: number, c: number, band: number): number {
-  if (c <= 0) return y;
-  const sTop = c * (ym - ya), sBot = c * (ym - yl);
-  if (y <= ya) return y + sTop + c * sq * Math.min(ya - y, band);
-  if (y < yl) return y + sTop + ((sBot - sTop) * (y - ya)) / (yl - ya);
-  const fade = Math.max(10, 2 * Math.abs(ym - yl));
-  return y + sBot * (1 - sstep(yl + 3, yl + 3 + fade, y));
 }
 
 /** The ears ride on the face outline at their own height, so they turn and nod exactly like the cheek edge. */
