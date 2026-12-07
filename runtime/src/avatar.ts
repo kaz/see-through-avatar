@@ -15,6 +15,11 @@ export interface AvatarOptions {
   intensity?: number;
   /** Cap on devicePixelRatio for the drawing buffer. Default 2. */
   maxPixelRatio?: number;
+  /**
+   * Keep drawing while the canvas is not visible on the page (scrolled out of view, display: none, not in the
+   * document), e.g. to feed captureStream(). Default false: nothing is drawn and the motion waits.
+   */
+  alwaysDraw?: boolean;
   /** Fix the random timing of blinks and glances (for screenshots and tests). */
   seed?: number;
   /** Base URL for part images when the package is passed as an object. Default: the page URL. */
@@ -105,9 +110,14 @@ export class Avatar {
   private clock = 0;
   private last = performance.now();
   private dirty = true;
+  /** Pending animation frame, 0 while the loop is stopped (nothing moving, or the canvas is off screen). */
   private raf = 0;
   private disposed = false;
   private resize: ResizeObserver | null = null;
+  private watch: IntersectionObserver | null = null;
+  /** The canvas is visible on the page (assumed until the observer says otherwise). */
+  private onScreen = true;
+  private _alwaysDraw: boolean;
   private maxDpr: number;
 
   /** Use createAvatar(). */
@@ -119,6 +129,7 @@ export class Avatar {
     this._intensity = options.intensity ?? T.motion?.intensity ?? 1;
     this._playing = options.autoplay ?? !PREFERS_REDUCED();
     this.maxDpr = options.maxPixelRatio ?? 2;
+    this._alwaysDraw = options.alwaysDraw ?? false;
     this.R = deriveRig(pkg);
     this.motion = new Motion(this.R, T.motion?.hairGain ?? 1, options.seed);
     this.renderer = new Renderer(canvas);
@@ -140,8 +151,8 @@ export class Avatar {
       size: [pkg.size[0], pkg.size[1]],
       parts: pkg.parts.map((p, i) => ({ name: p.name, role: p.role, color: colors[i] })),
       landmarks: pkg.landmarks,
-      setTint(on) { self.tint = on; self.dirty = true; },
-      setPose(pose) { self.pinned = pose; self.dirty = true; },
+      setTint(on) { self.tint = on; self.invalidate(); },
+      setPose(pose) { self.pinned = pose; self.invalidate(); },
       get pose() {
         const P = self.P;
         return { yaw: P.yaw, pitch: P.pitch, roll: P.roll, breath: P.breath, blink: P.blink, gazeX: P.gx, gazeY: P.gy, mouthOpen: P.mouthOpen };
@@ -151,28 +162,36 @@ export class Avatar {
 
     this.fit();
     if (typeof ResizeObserver === 'function') { this.resize = new ResizeObserver(() => this.fit()); this.resize.observe(canvas); }
-    this.raf = requestAnimationFrame(this.frame);
+    if (typeof IntersectionObserver === 'function') {
+      this.watch = new IntersectionObserver(entries => { this.onScreen = entries[entries.length - 1].isIntersecting; this.syncLoop(); });
+      this.watch.observe(canvas);
+    }
+    this.invalidate();
   }
 
   // ---------- playback ----------
   get playing(): boolean { return this._playing; }
-  play(): void { this._playing = true; }
-  pause(): void { this._playing = false; this.dirty = true; }
+  play(): void { this._playing = true; this.invalidate(); }
+  pause(): void { this._playing = false; this.invalidate(); }
 
   /** Motion size (1 = as tuned; 0.4..4 is a sensible range). */
   get intensity(): number { return this._intensity; }
-  set intensity(v: number) { this._intensity = clamp(v, 0, 8); this.dirty = true; }
+  set intensity(v: number) { this._intensity = clamp(v, 0, 8); this.invalidate(); }
+
+  /** Keep drawing while the canvas is not visible on the page. */
+  get alwaysDraw(): boolean { return this._alwaysDraw; }
+  set alwaysDraw(v: boolean) { this._alwaysDraw = v; this.syncLoop(); }
 
   // ---------- lip-sync ----------
   /** The mouth opens and closes with the loudness of this audio. Replaces any earlier source. */
-  connectAudio(node: AudioNode): void { this.lip.connect(node); }
+  connectAudio(node: AudioNode): void { this.lip.connect(node); this.invalidate(); }
   /** Stop following audio; the mouth closes. */
-  disconnectAudio(): void { this.lip.disconnect(); }
+  disconnectAudio(): void { this.lip.disconnect(); this.invalidate(); }
   /** width: share of the closed mouth that opens (0.3..1). height: how far it opens (0..2, 1 = as tuned). */
   setMouthSize(size: Partial<MouthSize>): void {
     if (size.width !== undefined) this.mouth.width = clamp(size.width, 0.3, 1);
     if (size.height !== undefined) this.mouth.height = clamp(size.height, 0, 2);
-    this.dirty = true;
+    this.invalidate();
   }
   getMouthSize(): MouthSize { return { ...this.mouth }; }
   /**
@@ -188,6 +207,7 @@ export class Avatar {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     this.resize?.disconnect();
+    this.watch?.disconnect();
     this.lip.disconnect();
     this.renderer.dispose();
   }
@@ -197,7 +217,24 @@ export class Avatar {
     const r = this.canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
     const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
-    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.dirty = true; }
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.invalidate(); }
+  }
+
+  /** Something changed: draw a frame, starting the loop again if it had stopped. */
+  private invalidate(): void {
+    this.dirty = true;
+    if (this.raf || !this.live || this.disposed) return;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  /** Whether frames are drawn at all: not while the canvas is out of sight, unless alwaysDraw. */
+  private get live(): boolean { return this._alwaysDraw || this.onScreen; }
+
+  /** After `live` may have changed: out of sight the loop stops and the motion clock waits. */
+  private syncLoop(): void {
+    if (!this.live) { cancelAnimationFrame(this.raf); this.raf = 0; }
+    else if (!this.raf) this.invalidate();
   }
 
   private ctx(P: Pose): DeformCtx {
@@ -224,6 +261,7 @@ export class Avatar {
   }
 
   private frame = (now: number): void => {
+    this.raf = 0;
     if (this.disposed) return;
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
@@ -236,7 +274,8 @@ export class Avatar {
       this.drawToCanvas();
       this.dirty = false;
     }
-    this.raf = requestAnimationFrame(this.frame);
+    // Paused with the mouth at rest: nothing moves, so the loop stops until invalidate().
+    if (this._playing || this.lip.active || this.motion.mouth > 0.002) this.raf = requestAnimationFrame(this.frame);
   };
 
   private snapshot(pose: InspectPose, rect?: Rect, scale = 1): HTMLCanvasElement {
@@ -245,7 +284,7 @@ export class Avatar {
     const P = neutralPose();
     this.applyPinned(P, pose);
     const px = this.renderer.renderPixels(view, w, h, this.tint, this.ctx(P));
-    this.dirty = true;
+    this.invalidate();
     const out = document.createElement('canvas');
     out.width = w; out.height = h;
     out.getContext('2d')!.putImageData(new ImageData(px, w, h), 0, 0);
