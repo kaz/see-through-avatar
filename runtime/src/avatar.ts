@@ -15,6 +15,8 @@ export interface AvatarOptions {
   intensity?: number;
   /** Cap on devicePixelRatio for the drawing buffer. Default 2. */
   maxPixelRatio?: number;
+  /** Upper limit on the frames drawn per second. Default: no limit (every refresh of the display). */
+  maxFps?: number;
   /**
    * Keep drawing while the canvas is not visible on the page (scrolled out of view, display: none, not in the
    * document), e.g. to feed captureStream(). Default false: nothing is drawn and the motion waits.
@@ -118,6 +120,10 @@ export class Avatar {
   /** The canvas is visible on the page (assumed until the observer says otherwise). */
   private onScreen = true;
   private _alwaysDraw: boolean;
+  /** Infinity = no limit. */
+  private _maxFps = Infinity;
+  /** With maxFps: the time (ms) before which the next frame is skipped. */
+  private due = 0;
   private maxDpr: number;
 
   /** Use createAvatar(). */
@@ -130,6 +136,7 @@ export class Avatar {
     this._playing = options.autoplay ?? !PREFERS_REDUCED();
     this.maxDpr = options.maxPixelRatio ?? 2;
     this._alwaysDraw = options.alwaysDraw ?? false;
+    if (options.maxFps !== undefined) this.maxFps = options.maxFps;
     this.R = deriveRig(pkg);
     this.motion = new Motion(this.R, T.motion?.hairGain ?? 1, options.seed);
     this.renderer = new Renderer(canvas);
@@ -177,6 +184,10 @@ export class Avatar {
   /** Motion size (1 = as tuned; 0.4..4 is a sensible range). */
   get intensity(): number { return this._intensity; }
   set intensity(v: number) { this._intensity = clamp(v, 0, 8); this.invalidate(); }
+
+  /** Upper limit on the frames drawn per second; Infinity (or 0) = no limit, every refresh of the display. */
+  get maxFps(): number { return this._maxFps; }
+  set maxFps(v: number) { this._maxFps = v > 0 ? v : Infinity; }
 
   /** Keep drawing while the canvas is not visible on the page. */
   get alwaysDraw(): boolean { return this._alwaysDraw; }
@@ -263,7 +274,13 @@ export class Avatar {
   private frame = (now: number): void => {
     this.raf = 0;
     if (this.disposed) return;
-    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    // maxFps: frames that come too early are skipped. `due` advances by whole intervals, so the average rate
+    // holds even when the interval is not a multiple of the display's (1 ms of slack for timer jitter).
+    const gap = 1000 / this._maxFps;
+    if (now < this.due - 1) { this.raf = requestAnimationFrame(this.frame); return; }
+    this.due = this.due + gap > now ? this.due + gap : now + gap;
+    // a long pause (a background tab) does not make the motion jump
+    const dt = Math.min(Math.max(0.05, 0.0015 * gap), Math.max(0, (now - this.last) / 1000));
     this.last = now;
     if (this._playing) this.clock += dt;
     const target = this.lip.active ? this.lip.sample(dt) : 0;

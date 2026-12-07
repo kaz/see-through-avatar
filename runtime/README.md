@@ -39,10 +39,11 @@ See-through で分けたレイヤーから作ったアバターパッケージ�
 | `avatar.getMouthSpeed()` | 今の値 |
 | `avatar.intensity` | 動きの大きさ（1 が標準、0.4〜4 が目安） |
 | `avatar.play()` / `avatar.pause()` / `avatar.playing` | 動きの再生・一時停止（一時停止中も口パクは続く） |
+| `avatar.maxFps` | 1 秒に描くフレーム数の上限。既定は `Infinity`（上限なし。ディスプレイのリフレッシュレートで描く）。下げても動く速さは変わらず、滑らかさだけが落ちる |
 | `avatar.alwaysDraw` | canvas が画面に見えていないあいだも描くか。既定は `false` |
 | `avatar.dispose()` | 止めて GPU の資源を解放する |
 
-`options`：`autoplay`（既定は OS の「視差効果を減らす」が無効なら true）、`intensity`、`maxPixelRatio`（既定 2）、`alwaysDraw`（既定 false）、`seed`（まばたきなどの間合いを固定）、`baseUrl`（オブジェクトで渡すときの画像の基準 URL）。
+`options`：`autoplay`（既定は OS の「視差効果を減らす」が無効なら true）、`intensity`、`maxPixelRatio`（既定 2）、`maxFps`（既定は上限なし）、`alwaysDraw`（既定 false）、`seed`（まばたきなどの間合いを固定）、`baseUrl`（オブジェクトで渡すときの画像の基準 URL）。
 
 canvas が画面に見えていないあいだ（スクロールで外れている、`display: none`、DOM に入れていない）は、描画も動きも止まる。見えない canvas を `captureStream()` などの入力に使うときは、`alwaysDraw` を true にする。ただし、タブが裏にあるあいだはブラウザが描画の合図を止めるので、このときは `alwaysDraw` が true でも描かれない。
 
