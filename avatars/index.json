@@ -1,0 +1,16 @@
+{
+  "avatars": [
+    {
+      "name": "female",
+      "avatar": "female/avatar.json",
+      "thumb": "female/thumb.webp",
+      "sample": true
+    },
+    {
+      "name": "male",
+      "avatar": "male/avatar.json",
+      "thumb": "male/thumb.webp",
+      "sample": true
+    }
+  ]
+}
