@@ -88,7 +88,11 @@ export class Renderer {
   private parts: GpuPart[] = [];
 
   constructor(readonly canvas: HTMLCanvasElement) {
-    const opts: WebGLContextAttributes = { alpha: true, premultipliedAlpha: true, antialias: true };
+    // No multisampling and no depth buffer: the outlines of the artwork are in the textures' alpha, and the
+    // parts are simply drawn back to front. low-power: an avatar does not need the discrete GPU.
+    const opts: WebGLContextAttributes = {
+      alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power',
+    };
     const gl2 = canvas.getContext('webgl2', opts);
     const gl = gl2 ?? canvas.getContext('webgl', opts);
     if (!gl) throw new Error('WebGL is not available');
