@@ -39,6 +39,8 @@
         <button id="play" class="play" type="button" aria-pressed="true"><span id="playLabel">一時停止</span></button>
         <label class="range" for="intensity">動きの大きさ <input id="intensity" type="range" min="0.4" max="4" step="0.1" value="1"> <output id="intensityOut" for="intensity">1.0×</output></label>
         <label class="check" for="tint"><input id="tint" type="checkbox"> パーツを色分け</label>
+        <label class="check" for="fpsLimit"><input id="fpsLimit" type="checkbox"> FPS を制限</label>
+        <label class="range" for="maxFps">上限 <input id="maxFps" type="range" min="5" max="60" step="5" value="30" disabled> <output id="maxFpsOut" for="maxFps">30 fps</output></label>
       </div>
 
       <div class="controls" role="group" aria-label="口パク">

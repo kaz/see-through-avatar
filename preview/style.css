@@ -83,6 +83,7 @@ figcaption { display: grid; gap: 10px; }
 .check input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
 .range { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; }
 .range input { width: 130px; accent-color: var(--accent); }
+.range:has(input:disabled) { opacity: 0.45; }
 .range output { font-family: var(--font-num); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 4ch; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }

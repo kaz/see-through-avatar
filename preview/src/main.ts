@@ -73,6 +73,7 @@ async function open(name: string): Promise<void> {
   if (params.has('intensity')) avatar.intensity = Number(params.get('intensity'));
   setRange('intensity', avatar.intensity, 1, '×');
   avatar.inspect.setTint($<HTMLInputElement>('tint').checked);
+  applyFps();
   updatePlay();
   renderLegend();
   if (!$('sheet').hidden) renderSheet();
@@ -90,6 +91,15 @@ function updatePlay(): void {
   $('playLabel').textContent = on ? '一時停止' : '再生';
 }
 const num = (e: Event) => Number((e.target as HTMLInputElement).value);
+// The frame-rate cap is off by default (the runtime then draws at the display's refresh rate).
+function applyFps(): void {
+  const on = $<HTMLInputElement>('fpsLimit').checked, range = $<HTMLInputElement>('maxFps');
+  range.disabled = !on;
+  $('maxFpsOut').textContent = `${range.value} fps`;
+  if (avatar) avatar.maxFps = on ? Number(range.value) : Infinity;
+}
+$('fpsLimit').addEventListener('change', applyFps);
+$('maxFps').addEventListener('input', applyFps);
 $('play').addEventListener('click', () => { if (!avatar) return; if (avatar.playing) avatar.pause(); else avatar.play(); updatePlay(); });
 $('intensity').addEventListener('input', e => { const v = num(e); if (avatar) avatar.intensity = v; setRange('intensity', v, 1, '×'); });
 $('tint').addEventListener('change', e => {
