@@ -1,6 +1,6 @@
 # see-through-avatar
 
-1枚のアニメ調キャラクター画像（バストアップの正面絵）から、Web 上で動くアバターを作る仕組みです。[See-through](https://github.com/shitagaki-lab/see-through) で画像をパーツのレイヤーに分け、呼吸・まばたき・視線・髪の揺れ・音量に合わせた口パクをつけて WebGL で描きます。
+1枚のアニメ調キャラクター画像（バストアップの正面絵）から、Web 上で動くアバターを作る仕組みです。[See-through](https://github.com/shitagaki-lab/see-through) で画像をパーツのレイヤーに分け、呼吸・まばたき・視線・髪の揺れ・音量に合わせた口パクをつけて、WebGL または CPU で描きます。
 
 デモ：https://kaz.github.io/see-through-avatar/
 
@@ -13,7 +13,7 @@ bun install
 bun run build          # runtime/dist/ に see-through-avatar.js と型定義ができる
 ```
 
-`runtime/dist/` をアプリにコピーし（例：`vendor/see-through-avatar/`）、表示したいアバターのフォルダ（`avatars/NAME/` の `avatar.json`、`parts/`）を静的ファイルとして置きます。依存ライブラリはありません。
+`runtime/dist/` をアプリにコピーし（例：`vendor/see-through-avatar/`）、表示したいアバターのフォルダ（`avatars/NAME/` の `avatar.json`、`parts/`）を静的ファイルとして置きます。CPU 描画に使う CanvasKit の JavaScript と Wasm は `runtime/dist/cpu/` に含まれます。
 
 ```js
 import { createAvatar } from './vendor/see-through-avatar/see-through-avatar.js';
@@ -25,6 +25,8 @@ avatar.connectAudio(audioNode);
 avatar.setMouthSize({ width: 0.9, height: 1 });  // 口の開き方の大きさ
 avatar.setMouthSpeed(1);                          // 口が音量に追いつく速さ
 ```
+
+GPU のない環境では、第3引数に `{ renderer: 'cpu', maxFps: 15 }` を渡すと CPU で描画できます。描画方式の既定は `webgl` です。
 
 API の一覧は [runtime/README.md](runtime/README.md) にあります。
 

@@ -8,7 +8,15 @@ import { Motion } from './motion';
 import { Renderer } from './render';
 import { deriveRig, neutralPose, syncRoll, type Pose, type Rig } from './rig';
 
+export type AvatarRenderer = Pick<Renderer, 'maxIndex' | 'addPart' | 'addInner' | 'draw' | 'renderPixels' | 'dispose'>;
+
 export interface AvatarOptions {
+  /** Built-in drawing backend. Default: 'webgl'. CPU mode loads CanvasKit on demand. */
+  renderer?: 'webgl' | 'cpu';
+  /** Supply a custom backend in place of the selected built-in renderer. */
+  createRenderer?: (canvas: HTMLCanvasElement) => AvatarRenderer;
+  /** Called after a live frame is drawn. Used for benchmarking. */
+  onFrame?: (drawMs: number, mouthOpen: number) => void;
   /** Start moving right away. Default: true unless the OS asks to reduce motion. */
   autoplay?: boolean;
   /** Motion size (1 = as tuned). Default: the package's tuning.motion.intensity or 1. */
@@ -42,6 +50,8 @@ export interface PartInfo { name: string; role: Role; color: string }
 
 /** For tools like preview/: pinned poses, part colours, off-screen snapshots. Apps do not need this. */
 export interface Inspector {
+  /** Number of animation frames drawn to the live canvas (excludes snapshots). */
+  readonly framesDrawn: number;
   readonly size: [number, number];
   readonly parts: PartInfo[];
   readonly landmarks: Landmarks;
@@ -89,8 +99,13 @@ export async function createAvatar(canvas: HTMLCanvasElement, source: string | U
     base = new URL(options.baseUrl ?? location.href, location.href);
   }
   const pkg = validatePackage(raw);
-  const images = await Promise.all(pkg.parts.map(p => loadImage(p.file.startsWith('data:') ? p.file : new URL(p.file, base).href)));
-  return new Avatar(canvas, pkg, images, options);
+  const [images, createRenderer] = await Promise.all([
+    Promise.all(pkg.parts.map(p => loadImage(p.file.startsWith('data:') ? p.file : new URL(p.file, base).href))),
+    options.createRenderer ?? (options.renderer === 'cpu'
+      ? import('./cpu/renderer.js').then(module => module.loadCpuRenderer(pkg.size))
+      : undefined),
+  ]);
+  return new Avatar(canvas, pkg, images, { ...options, createRenderer });
 }
 
 export class Avatar {
@@ -98,7 +113,8 @@ export class Avatar {
   readonly name: string;
   readonly inspect: Inspector;
 
-  private renderer: Renderer;
+  private renderer: AvatarRenderer;
+  private onFrame?: AvatarOptions['onFrame'];
   private R: Rig;
   private P: Pose = neutralPose();
   private motion: Motion;
@@ -110,6 +126,7 @@ export class Avatar {
   private tint = false;
   private pinned: InspectPose | null = null;
   private clock = 0;
+  private framesDrawn = 0;
   private last = performance.now();
   private dirty = true;
   /** Pending animation frame, 0 while the loop is stopped (nothing moving, or the canvas is off screen). */
@@ -128,6 +145,9 @@ export class Avatar {
 
   /** Use createAvatar(). */
   constructor(private canvas: HTMLCanvasElement, private pkg: AvatarPackage, images: HTMLImageElement[], options: AvatarOptions = {}) {
+    if (options.renderer === 'cpu' && !options.createRenderer) {
+      throw new Error('Use await createAvatar() to initialize the CPU renderer');
+    }
     this.name = pkg.name;
     const T = pkg.tuning ?? {};
     this.lid = { ...DEFAULT_LID, ...T.lid };
@@ -139,22 +159,29 @@ export class Avatar {
     if (options.maxFps !== undefined) this.maxFps = options.maxFps;
     this.R = deriveRig(pkg);
     this.motion = new Motion(this.R, T.motion?.hairGain ?? 1, options.seed);
-    this.renderer = new Renderer(canvas);
+    this.onFrame = options.onFrame;
+    this.renderer = options.createRenderer?.(canvas) ?? new Renderer(canvas);
 
     const L = pkg.landmarks, maxVerts = this.renderer.maxIndex > 65535 ? 4_000_000 : 65535;
     const firstLowerLip = pkg.parts.findIndex(p => p.role === 'lipL');
-    pkg.parts.forEach((spec, i) => {
-      const mesh = makeMesh(spec.rect, spec.mesh ?? [12, 12], maxVerts);
-      if (spec.role === 'eye' || spec.role === 'iris') attachEye(mesh, L.eyes, this.lid, false);
-      else if (spec.lidSkin) attachEye(mesh, L.eyes, this.lid, true);
-      if (spec.followOutline && L.faceOutline) attachOutline(mesh, this.R, L.faceOutline);
-      this.renderer.addPart(spec, mesh, images[i], partColor(i), i === firstLowerLip);
-    });
-    if (firstLowerLip >= 0) this.renderer.addInner(this.R);
+    try {
+      pkg.parts.forEach((spec, i) => {
+        const mesh = makeMesh(spec.rect, spec.mesh ?? [12, 12], maxVerts);
+        if (spec.role === 'eye' || spec.role === 'iris') attachEye(mesh, L.eyes, this.lid, false);
+        else if (spec.lidSkin) attachEye(mesh, L.eyes, this.lid, true);
+        if (spec.followOutline && L.faceOutline) attachOutline(mesh, this.R, L.faceOutline);
+        this.renderer.addPart(spec, mesh, images[i], partColor(i), i === firstLowerLip);
+      });
+      if (firstLowerLip >= 0) this.renderer.addInner(this.R);
+    } catch (err) {
+      this.renderer.dispose();
+      throw err;
+    }
 
     const colors = pkg.parts.map((_, i) => css(partColor(i)));
     const self = this;
     this.inspect = {
+      get framesDrawn() { return self.framesDrawn; },
       size: [pkg.size[0], pkg.size[1]],
       parts: pkg.parts.map((p, i) => ({ name: p.name, role: p.role, color: colors[i] })),
       landmarks: pkg.landmarks,
@@ -212,7 +239,7 @@ export class Avatar {
   setMouthSpeed(speed: number): void { this.motion.mouthSpeed = clamp(speed, 0.1, 4); }
   getMouthSpeed(): number { return this.motion.mouthSpeed; }
 
-  /** Stops the loop and frees the GPU resources. */
+  /** Stops the loop and releases the renderer resources. */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -288,7 +315,10 @@ export class Avatar {
     if (this._playing || this.dirty || talking) {
       this.motion.update(this.P, this.clock, this._playing ? dt : 0, dt, this._intensity, target);
       if (this.pinned) this.applyPinned(this.P, this.pinned);
+      const start = this.onFrame ? performance.now() : 0;
       this.drawToCanvas();
+      this.onFrame?.(performance.now() - start, this.P.mouthOpen);
+      this.framesDrawn++;
       this.dirty = false;
     }
     // Paused with the mouth at rest: nothing moves, so the loop stops until invalidate().

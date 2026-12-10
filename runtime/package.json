@@ -9,8 +9,14 @@
   },
   "scripts": {
     "build": "bun run typecheck && bun run bundle && bun run types",
-    "bundle": "bun build src/index.ts --target browser --format esm --outfile dist/see-through-avatar.js",
+    "bundle": "vite build && bun build src/index.ts --target browser --format esm --external ./src/cpu/renderer.js --outfile dist/see-through-avatar.js",
     "types": "rm -rf dist/types && tsc -p tsconfig.json --emitDeclarationOnly --declaration --declarationDir dist/types && bun scripts/write-dts.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "canvaskit-wasm": "0.42.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.5"
   }
 }
